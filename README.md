@@ -8,7 +8,7 @@ the best available quality — one by one, no fuss.
 ## Install (Termux)
 
 ```
-curl -fsSL https://raw.githubusercontent.com/<you>/dino/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/engineermarcus/dino/main/install.sh | bash
 ```
 
 This installs `termux-api`, `ffmpeg`, `python`, `yt-dlp`, and drops the `dino`
