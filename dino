@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""
+dino - clipboard link downloader for Termux
+
+Reads the Android clipboard, extracts link(s), and downloads each one
+with yt-dlp at the best available quality (merged to mp4 where possible).
+
+Supports TikTok, Instagram, Facebook, Twitter/X, YouTube, and anything
+else yt-dlp supports.
+
+Usage:
+    dino                  Read clipboard once, download whatever links are found
+    dino --watch          Keep watching clipboard for new links until Ctrl+C
+    dino --dir PATH       Output directory (default: storage/downloads/dino)
+    dino --interval SEC   Polling interval for --watch (default: 2.0)
+    dino URL [URL ...]    Download specific URL(s) instead of reading clipboard
+
+Requires:
+    termux-api (for clipboard access)
+    yt-dlp
+    ffmpeg
+"""
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+
+URL_RE = re.compile(r"https?://[^\s'\"<>]+")
+
+DEFAULT_OUT_DIR = str(Path.home() / "storage" / "downloads" / "dino")
+
+# Per-domain format/sort tweaks. yt-dlp's own fallback logic handles most of
+# this already, but being explicit avoids surprises like accidentally
+# grabbing a low-res progressive stream when a better one exists.
+PLATFORM_ARGS = {
+    "tiktok.com": [
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res,fps,codec:h264",
+    ],
+    "instagram.com": [
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res,fps",
+    ],
+    "facebook.com": [
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res,fps",
+    ],
+    "fb.watch": [
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res,fps",
+    ],
+    "twitter.com": [
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res,fps",
+    ],
+    "x.com": [
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res,fps",
+    ],
+}
+
+DEFAULT_FORMAT_ARGS = [
+    "-f", "bestvideo*+bestaudio/best",
+    "-S", "res,fps",
+]
+
+
+def get_clipboard() -> str:
+    """Read clipboard contents using termux-clipboard-get."""
+    try:
+        result = subprocess.run(
+            ["termux-clipboard-get"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        return result.stdout.strip()
+    except FileNotFoundError:
+        print(
+            "Error: termux-clipboard-get not found. Install the Termux:API app "
+            "and run: pkg install termux-api",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    except subprocess.TimeoutExpired:
+        print("Warning: clipboard read timed out.", file=sys.stderr)
+        return ""
+
+
+def extract_links(text: str) -> list[str]:
+    """Extract all URLs found in text, preserving order, deduped."""
+    if not text:
+        return []
+    found = URL_RE.findall(text)
+    seen = set()
+    ordered = []
+    for url in found:
+        url = url.rstrip(").,;\"'")
+        if url not in seen:
+            seen.add(url)
+            ordered.append(url)
+    return ordered
+
+
+def platform_args_for(url: str) -> list[str]:
+    host = urlparse(url).netloc.lower()
+    host = host.removeprefix("www.").removeprefix("m.").removeprefix("vm.")
+    for domain, args in PLATFORM_ARGS.items():
+        if host == domain or host.endswith("." + domain):
+            return args
+    return DEFAULT_FORMAT_ARGS
+
+
+def download(url: str, out_dir: str) -> bool:
+    """Download a single URL with yt-dlp. Returns True on success."""
+    print(f"\n>>> Downloading: {url}")
+    os.makedirs(out_dir, exist_ok=True)
+    cmd = [
+        "yt-dlp",
+        *platform_args_for(url),
+        "--merge-output-format", "mp4",
+        "--no-playlist",
+        "-o", f"{out_dir}/%(title).150B.%(ext)s",
+        url,
+    ]
+    try:
+        result = subprocess.run(cmd)
+        if result.returncode == 0:
+            print(f">>> Done: {url}")
+            return True
+        print(f">>> Failed (exit {result.returncode}): {url}", file=sys.stderr)
+        return False
+    except FileNotFoundError:
+        print("Error: yt-dlp not found. Install with: pip install yt-dlp", file=sys.stderr)
+        sys.exit(1)
+
+
+def download_all(urls: list[str], out_dir: str) -> int:
+    downloaded = 0
+    for i, url in enumerate(urls, 1):
+        print(f"\n[{i}/{len(urls)}]")
+        if download(url, out_dir):
+            downloaded += 1
+    return downloaded
+
+
+def process_clipboard(out_dir: str, seen_global: set) -> int:
+    text = get_clipboard()
+    links = extract_links(text)
+    new_links = [l for l in links if l not in seen_global]
+    if not new_links:
+        return 0
+    print(f"Found {len(new_links)} link(s) in clipboard.")
+    seen_global.update(new_links)
+    return download_all(new_links, out_dir)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="dino",
+        description="Read clipboard (or take URL args), extract link(s), download each with yt-dlp.",
+    )
+    parser.add_argument("urls", nargs="*", help="Specific URL(s) to download, skipping clipboard.")
+    parser.add_argument("--watch", action="store_true", help="Keep watching clipboard for new links until Ctrl+C.")
+    parser.add_argument("--dir", default=DEFAULT_OUT_DIR, help=f"Output directory for downloads (default: {DEFAULT_OUT_DIR}).")
+    parser.add_argument("--interval", type=float, default=2.0, help="Polling interval in seconds for --watch (default: 2.0).")
+    args = parser.parse_args()
+
+    if args.urls:
+        count = download_all(args.urls, args.dir)
+        print(f"\ndino: {count}/{len(args.urls)} download(s) completed.")
+        return
+
+    seen_global = set()
+
+    if args.watch:
+        print("dino: watching clipboard... (Ctrl+C to stop)")
+        try:
+            while True:
+                process_clipboard(args.dir, seen_global)
+                time.sleep(args.interval)
+        except KeyboardInterrupt:
+            print("\ndino: stopped.")
+            sys.exit(0)
+    else:
+        count = process_clipboard(args.dir, seen_global)
+        if count == 0:
+            print("No links found in clipboard.")
+        else:
+            print(f"\ndino: {count} download(s) completed.")
+
+
+if __name__ == "__main__":
+    main()
