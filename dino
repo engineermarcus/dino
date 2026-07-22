@@ -39,34 +39,34 @@ DEFAULT_OUT_DIR = str(Path.home() / "storage" / "downloads" / "dino")
 # grabbing a low-res progressive stream when a better one exists.
 PLATFORM_ARGS = {
     "tiktok.com": [
-        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
-        "-S", "res,fps,codec:h264,codec:aac",
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res:1080,fps",
     ],
     "instagram.com": [
-        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
-        "-S", "res,fps,codec:h264,codec:aac",
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res:1080,fps",
     ],
     "facebook.com": [
-        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
-        "-S", "res,fps,codec:h264,codec:aac",
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res:1080,fps",
     ],
     "fb.watch": [
-        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
-        "-S", "res,fps,codec:h264,codec:aac",
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res:1080,fps",
     ],
     "twitter.com": [
-        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
-        "-S", "res,fps,codec:h264,codec:aac",
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res:1080,fps",
     ],
     "x.com": [
-        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
-        "-S", "res,fps,codec:h264,codec:aac",
+        "-f", "bestvideo*+bestaudio/best",
+        "-S", "res:1080,fps",
     ],
 }
 
 DEFAULT_FORMAT_ARGS = [
-    "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
-    "-S", "res,fps,codec:h264,codec:aac",
+    "-f", "bestvideo*+bestaudio/best",
+    "-S", "res:1080,fps",
 ]
 
 
@@ -124,7 +124,8 @@ def download(url: str, out_dir: str) -> bool:
         "yt-dlp",
         *platform_args_for(url),
         "--merge-output-format", "mp4",
-        "--remux-video", "mp4",
+        "--recode-video", "mp4",
+        "--postprocessor-args", "ffmpeg:-c:v libx264 -crf 18 -preset medium -c:a aac -b:a 192k -pix_fmt yuv420p",
         "--no-playlist",
         "-o", f"{out_dir}/%(title).150B.%(ext)s",
         url,
