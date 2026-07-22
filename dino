@@ -39,34 +39,34 @@ DEFAULT_OUT_DIR = str(Path.home() / "storage" / "downloads" / "dino")
 # grabbing a low-res progressive stream when a better one exists.
 PLATFORM_ARGS = {
     "tiktok.com": [
-        "-f", "bestvideo*+bestaudio/best",
-        "-S", "res,fps,codec:h264",
+        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
+        "-S", "res,fps,codec:h264,codec:aac",
     ],
     "instagram.com": [
-        "-f", "bestvideo*+bestaudio/best",
-        "-S", "res,fps",
+        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
+        "-S", "res,fps,codec:h264,codec:aac",
     ],
     "facebook.com": [
-        "-f", "bestvideo*+bestaudio/best",
-        "-S", "res,fps",
+        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
+        "-S", "res,fps,codec:h264,codec:aac",
     ],
     "fb.watch": [
-        "-f", "bestvideo*+bestaudio/best",
-        "-S", "res,fps",
+        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
+        "-S", "res,fps,codec:h264,codec:aac",
     ],
     "twitter.com": [
-        "-f", "bestvideo*+bestaudio/best",
-        "-S", "res,fps",
+        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
+        "-S", "res,fps,codec:h264,codec:aac",
     ],
     "x.com": [
-        "-f", "bestvideo*+bestaudio/best",
-        "-S", "res,fps",
+        "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
+        "-S", "res,fps,codec:h264,codec:aac",
     ],
 }
 
 DEFAULT_FORMAT_ARGS = [
-    "-f", "bestvideo*+bestaudio/best",
-    "-S", "res,fps",
+    "-f", "bestvideo*[vcodec^=avc1]+bestaudio[acodec=aac]/best[vcodec^=avc1]/bestvideo*+bestaudio/best",
+    "-S", "res,fps,codec:h264,codec:aac",
 ]
 
 
@@ -124,6 +124,7 @@ def download(url: str, out_dir: str) -> bool:
         "yt-dlp",
         *platform_args_for(url),
         "--merge-output-format", "mp4",
+        "--remux-video", "mp4",
         "--no-playlist",
         "-o", f"{out_dir}/%(title).150B.%(ext)s",
         url,
