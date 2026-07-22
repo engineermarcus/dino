@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-REPO_RAW="https://raw.githubusercontent.com/<you>/dino/main"
+REPO_RAW="https://raw.githubusercontent.com/engineermarcus/dino/main"
 BIN_DIR="$PREFIX/bin"
 
 echo "dino installer"
